@@ -124,7 +124,7 @@ const SUPL=[
  ['Iodo / algas','no','T4 livre alto. Evitar suplementos com iodo até esclarecer.']
 ];
 const TIERS=['Aprendiz','Constante','Disciplinado','Resiliente','Forte','Imparável','Mestre','Lendário','Melhor Versão'];
-const CHAL=['Beba 8 copos de água hoje.','Cumpra os 5 horários de comida sem pular nenhum.','Deite até 22:30, com celular fora da cama.','Pule corda 5×1 minuto.','Faça o treino do dia na versão mínima se faltar energia.','Anote como foi o foco hoje no Sono.','Revise a semana: o que funcionou com você?'];
+const CHAL=['Beba 5 garrafas de 500 ml de água hoje.','Cumpra os 5 horários de comida sem pular nenhum.','Deite até 22:30, com celular fora da cama.','Pule corda 5×1 minuto.','Faça o treino do dia na versão mínima se faltar energia.','Anote como foi o foco hoje no Sono.','Revise a semana: o que funcionou com você?'];
 const MZ=[['w','Peso','kg',58.9,70.5],['calf','Panturrilha','cm',29,31],['thigh','Coxa','cm',42,47],['arm','Braço','cm',29,32],['abd','Abdome','cm',72,76],['chest','Peito','cm',84,90]];
 
 /* ---------- ESTADO ---------- */
@@ -143,7 +143,7 @@ const dayOK=d=>medP(d)>=80&&mealP(d)>=80;
 function streak(){let d=today(),n=0;if(!dayOK(d))d=addD(d,-1);while(dayOK(d)){n++;d=addD(d,-1)}return n}
 const good=s=>s.q?s.q==='bem':s.h>=7;
 const sleepList=()=>Object.keys(S.sleep).sort().map(k=>Object.assign({d:k},S.sleep[k]));
-function xp(){let x=0;for(const d in S.days){const o=S.days[d];for(const id in o.c){if(o.c[id])x+=XPV[id]||(id[0]==='x'?5:0)}x+=(o.water||0)*2}
+function xp(){let x=0;for(const d in S.days){const o=S.days[d];for(const id in o.c){if(o.c[id])x+=XPV[id]||(id[0]==='x'?5:0)}x+=(o.water||0)*4}
  const sl=sleepList();x+=sl.length*30+sl.filter(good).length*20;x+=(S.meas.length-1)*40;return x}
 const LV=1000,SQ=150;
 const lvl=()=>Math.floor(xp()/LV)+1;
@@ -175,7 +175,7 @@ const A={
  tab:t=>{S.tab=t;save();render();window.scrollTo(0,0)},
  sub:t=>{S.sub=t;save();render()},
  chk:id=>toggle(id),
- water:()=>{const o=day(today());o.water=Math.min(12,(o.water||0)+1);save();render();toast('+2 XP')},
+ water:()=>{const o=day(today());o.water=Math.min(10,(o.water||0)+1);save();render();toast('+4 XP')},
  waterm:()=>{const o=day(today());o.water=Math.max(0,(o.water||0)-1);save();render()},
  wk:k=>{day(today()).wk=k;save();render()},
  sleep:()=>{const g=i=>document.getElementById(i).value;const q=g('sq');S.sleep[today()]={q,sed:+g('sed'),foco:+g('foco'),obs:g('obs')};save();render();toast('+30 XP'+(q==='bem'?' +20 bônus':''))},
@@ -281,7 +281,7 @@ function tabDieta(){const d=today(),o=day(d),c=o.c,w=o.water||0,m=last();
  <div class="card"><h2>Refeições <span class="mut">${nd}/5</span></h2>${MEALS.map(x=>{const v=mealVals(x,o),on=c[x.id],open=S.open===x.id;
   return`<div class="item ${on?'on':''}"><button class="chk" data-a="chk" data-v="${x.id}" aria-label="marcar">${on?'✓':''}</button><div class="body"><div class="tt"><span class="time">${x.t}</span> · ${x.n}</div><div class="mut">Meta calórica: <b style="color:var(--ink)">${x.k} kcal</b> · ~${x.pr} g de proteína</div><div><button class="btn" style="margin-top:8px;padding:7px 14px" data-a="opt" data-v="${x.id}">${open?'Fechar opções':'Opções'}</button></div>${open?optList(x):''}</div><div class="xpt">+10 XP</div></div>`}).join('')}</div>
  <div class="card"><h2>➕ Comi outra coisa</h2><div class="mut">Lanche fora do plano? Some as calorias aqui.</div><label class="f">O que comeu</label><input id="exn" placeholder="ex.: bolo de ninho com paçoca"><div class="grid2"><div><label class="f">Calorias (kcal)</label><input id="exk" inputmode="numeric" placeholder="300"></div><div><label class="f">Proteína (g, opcional)</label><input id="exp" inputmode="numeric" placeholder="5"></div></div><div style="margin-top:10px"><button class="btn pri full" data-a="exadd">Adicionar</button></div>${(o.ex||[]).map((e,i)=>`<div class="item"><div class="body"><div class="tt">${esc(e.n)}</div><div class="mut">${e.k} kcal${e.p?' · '+e.p+' g prot':''}</div></div><button class="btn" style="padding:6px 12px" data-a="exdel" data-v="${i}">✕</button></div>`).join('')}</div>
- <div class="card"><h2>💧 Água <span class="mut">${w}/8 copos</span></h2><div style="font-size:26px;letter-spacing:3px">${'💧'.repeat(w)}${'▫️'.repeat(Math.max(0,8-w))}</div><div style="display:flex;gap:8px;margin-top:8px"><button class="btn pri" data-a="water">+1 copo</button><button class="btn" data-a="waterm">−1</button></div></div>
+ <div class="card"><h2>💧 Água <span class="mut">${w}/5 garrafas · ${fmt(w*0.5)} L</span></h2><div class="mut">Garrafa de 500 ml. Meta: 5 garrafas (2,5 L).</div><div style="font-size:26px;letter-spacing:3px">${'💧'.repeat(w)}${'▫️'.repeat(Math.max(0,5-w))}</div><div style="display:flex;gap:8px;margin-top:8px"><button class="btn pri" data-a="water">+1 garrafa (500 ml)</button><button class="btn" data-a="waterm">−1</button></div></div>
  <div class="card"><h2>Dicas baratas</h2><div class="mut">Ovos, leite integral, aveia, banana, pasta de amendoim, feijão, arroz, frango e macarrão cobrem tudo. Não pule o café: a vitamina entra mesmo sem fome. Sem creatina por ora. Os alimentos serão ajustados quando você comprar.</div></div>
  <div class="mut" style="padding:6px">Calorias dos itens e opções são estimativas. Base: fórmula Mifflin-St Jeor (<a href="https://nutrium.com/blog/mifflin-st-jeor-for-nutrition-professionals/" style="color:var(--acc2)">nutrium</a>) e diretrizes comuns de ganho de peso (<a href="https://us.myprotein.com/thezone/nutrition/the-lean-bulk-how-to-minimize-fat-gain-while-bulking" style="color:var(--acc2)">myprotein</a>).</div></div>`}
 
