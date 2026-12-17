@@ -141,9 +141,10 @@ const medP=d=>pct(d,MEDS.map(m=>m.id)),mealP=d=>pct(d,MEALS.map(m=>m.id));
 const sessions=()=>Object.keys(S.days).filter(d=>{const x=exIds(d);return wkOf(d)!=='W'&&pct(d,x)>=80}).length;
 const dayOK=d=>medP(d)>=80&&mealP(d)>=80;
 function streak(){let d=today(),n=0;if(!dayOK(d))d=addD(d,-1);while(dayOK(d)){n++;d=addD(d,-1)}return n}
+const good=s=>s.q?s.q==='bem':s.h>=7;
 const sleepList=()=>Object.keys(S.sleep).sort().map(k=>Object.assign({d:k},S.sleep[k]));
 function xp(){let x=0;for(const d in S.days){const o=S.days[d];for(const id in o.c){if(o.c[id])x+=XPV[id]||(id[0]==='x'?5:0)}x+=(o.water||0)*2}
- const sl=sleepList();x+=sl.length*30+sl.filter(s=>s.h>=7).length*20;x+=(S.meas.length-1)*40;return x}
+ const sl=sleepList();x+=sl.length*30+sl.filter(good).length*20;x+=(S.meas.length-1)*40;return x}
 const LV=1000,SQ=150;
 const lvl=()=>Math.floor(xp()/LV)+1;
 const tier=l=>TIERS[Math.min(l-1,TIERS.length-1)];
@@ -151,7 +152,7 @@ const last=()=>S.meas[S.meas.length-1];
 const weeks=()=>Math.max(0,(new Date(today()+'T12:00:00')-new Date(S.start+'T12:00:00'))/6048e5);
 const last7=()=>[0,1,2,3,4,5,6].map(i=>addD(today(),-i));
 const avg=a=>a.length?Math.round(a.reduce((x,y)=>x+y,0)/a.length):0;
-const sleepOK7=()=>last7().filter(d=>S.sleep[d]&&S.sleep[d].h>=7).length;
+const sleepOK7=()=>last7().filter(d=>S.sleep[d]&&good(S.sleep[d])).length;
 function attrs(){const l7=last7();return{FOR:Math.min(100,Math.round(l7.filter(d=>wkOf(d)!=='W'&&pct(d,exIds(d))>=80).length/3*100)),VIT:avg(l7.map(mealP)),DEF:avg(l7.map(medP)),SAB:Math.round(sleepOK7()/7*100)}}
 function goalsList(){
  const m=last(),s=m.w,out=[];
@@ -159,12 +160,12 @@ function goalsList(){
  out.push(['⚖️','Peso: chegar a '+ph+' kg',Math.max(0,Math.min(100,(s-58.9)/(ph-58.9)*100)),fmt(s)+' kg · meta +1 kg/sem (4 kg/mês)']);
  MZ.slice(1).forEach(z=>out.push(['📏',z[1]+': '+z[3]+' → '+z[4]+' cm',Math.max(0,Math.min(100,(m[z[0]]-z[3])/(z[4]-z[3])*100)),fmt(m[z[0]])+' cm']));
  out.push(['🏋️','12 treinos completos (4 semanas)',Math.min(100,sessions()/12*100),sessions()+' de 12']);
- out.push(['😴','7 noites com 7 h ou mais (últimos 7 dias)',sleepOK7()/7*100,sleepOK7()+' de 7']);
+ out.push(['😴','7 noites bem dormidas (últimos 7 dias)',sleepOK7()/7*100,sleepOK7()+' de 7']);
  out.push(['💊','Medicação ≥80% por 7 dias seguidos',Math.min(100,streak()/7*100),'sequência: '+streak()+' dia(s)']);
  return out}
 function badges(){const sl=sleepList(),st=streak();return[
  ['🚀','Primeiro dia',Object.keys(S.days).length>0],['🔥','3 dias seguidos',st>=3],['🏅','7 dias seguidos',st>=7],
- ['🏋️','1º treino',sessions()>=1],['💪','12 treinos',sessions()>=12],['😴','1ª noite 7h+',sl.some(s=>s.h>=7)],
+ ['🏋️','1º treino',sessions()>=1],['💪','12 treinos',sessions()>=12],['😴','1ª noite bem dormida',sl.some(good)],
  ['📏','2ª medição',S.meas.length>=2],['⚖️','+1 kg',last().w-58.9>=1],['🏆','Nível 5',lvl()>=5]]}
 
 /* ---------- AÇÕES ---------- */
@@ -177,9 +178,10 @@ const A={
  water:()=>{const o=day(today());o.water=Math.min(12,(o.water||0)+1);save();render();toast('+2 XP')},
  waterm:()=>{const o=day(today());o.water=Math.max(0,(o.water||0)-1);save();render()},
  wk:k=>{day(today()).wk=k;save();render()},
- sleep:()=>{const g=i=>document.getElementById(i).value;const b=g('sb'),s=g('ss'),w=g('sw');if(!s||!w){toast('Preencha dormi e acordei');return}
-  const tm=x=>{const[a,b]=x.split(':');return +a*60+ +b};let h=(tm(w)-tm(s)+1440)%1440/60;
-  S.sleep[today()]={b,s,w,h:Math.round(h*10)/10,sed:+g('sed'),foco:+g('foco'),dose:g('dose'),obs:g('obs')};save();render();toast('+30 XP'+(h>=7?' +20 bônus':''))},
+ sleep:()=>{const g=i=>document.getElementById(i).value;const q=g('sq');S.sleep[today()]={q,sed:+g('sed'),foco:+g('foco'),obs:g('obs')};save();render();toast('+30 XP'+(q==='bem'?' +20 bônus':''))},
+ fudone:id=>{S.fu=S.fu||{};const f=S.fu[id]=S.fu[id]||{};f.done=!f.done;save();render()},
+ exadd2:()=>{const g=i=>document.getElementById(i).value.trim();if(!g('exd')||!g('ext')){toast('Informe data e título');return}S.exams=S.exams||[];S.exams.push({d:g('exd'),t:g('ext'),o:g('exo')});S.exams.sort((a,b)=>b.d.localeCompare(a.d));save();render();toast('Exame adicionado')},
+ exdel2:i=>{(S.exams||[]).splice(+i,1);save();render()},
  meas:()=>{const e={d:today()};let ok=true;MZ.forEach(z=>{const v=parseFloat(document.getElementById('m_'+z[0]).value.replace(',','.'));if(isNaN(v))ok=false;e[z[0]]=v});
   if(!ok){toast('Preencha todos os campos');return}
   const i=S.meas.findIndex(x=>x.d===e.d);if(i>=0)S.meas[i]=e;else S.meas.push(e);save();render();toast('+40 XP')},
@@ -192,7 +194,7 @@ const A={
   S=o;save();render();toast('Backup importado')},
  copy:()=>{const t=document.getElementById('fx');t.select();try{document.execCommand('copy');toast('Copiado')}catch(e){}}
 };
-document.addEventListener('change',e=>{if(e.target.id!=='bkf')return;const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{document.getElementById('bk').value=r.result;toast('Arquivo lido: toque em Importar')};r.readAsText(f)});
+document.addEventListener('change',e=>{if(e.target.id&&e.target.id.indexOf('fu_')===0){S.fu=S.fu||{};(S.fu[e.target.id.slice(3)]=S.fu[e.target.id.slice(3)]||{}).d=e.target.value;save();render();return}if(e.target.id!=='bkf')return;const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{document.getElementById('bk').value=r.result;toast('Arquivo lido: toque em Importar')};r.readAsText(f)});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;A[b.dataset.a](b.dataset.v)});
 
 /* ---------- RENDER: PEÇAS ---------- */
@@ -227,13 +229,23 @@ function tabJogo(){const d=today();const w=day(d).water||0;
  <div class="card"><h2>💾 Backup</h2><div class="mut">Seus dados ficam só neste aparelho. Exporte de vez em quando para guardar uma cópia (copie o texto e salve em Notas ou envie para si mesmo).</div><div style="display:flex;gap:8px;margin:10px 0"><button class="btn pri" data-a="bkexp">Exportar backup</button><button class="btn" data-a="bkimp">Importar</button></div><textarea id="bk" placeholder="O backup aparece aqui. Para importar, cole o texto aqui ou escolha o arquivo abaixo e toque em Importar."></textarea><label class="f">Ou escolha um arquivo de backup</label><input type="file" id="bkf" accept=".json,application/json"></div></div>`}
 
 function tabMed(){const d=today(),c=day(d).c;
- const seg=`<div class="seg"><button class="${S.sub==='diario'?'on':''}" data-a="sub" data-v="diario">Diário</button><button class="${S.sub==='formula'?'on':''}" data-a="sub" data-v="formula">Fórmula (suplementos)</button></div>`;
- if(S.sub==='formula'){
+ const seg=`<div class="seg"><button class="${S.sub==='diario'?'on':''}" data-a="sub" data-v="diario">Diário</button><button class="${S.sub!=='diario'?'on':''}" data-a="sub" data-v="exames">Relatórios de exames</button></div>`;
+ if(S.sub!=='diario'){
+  S.fu=S.fu||{};S.exams=S.exams||[];
   const tags={yes:'Vale a pena',ok:'Ok',no:'Evitar',opt:'Opcional',warn:'Atenção'};
-  const txt='SUGESTÃO PARA DISCUTIR (não é prescrição) · exames de 12/12/2026\nVit D 33 (manter) · Ferro/ferritina normais (não suplementar) · B12 338 (quero incluir) · Ác. fólico 13,8 ok\nT4 livre 1,93 ALTO com TSH 0,59: repetir sem biotina (suspender 2–3 dias antes)\nCreatinina 1,29 e cálcio 10,5 levemente altos: evitar cálcio e creatina; repetir hidratado, jejum 8–10 h\nMg 2,3 (limite alto): confirmar magnésio noturno\nEm uso: biotina, minoxidil spray 2x/dia, Lyberdia gotas (manhã), mirtazapina 7,5 mg + magnésio (noite).\nPerguntas: dose da B12? dosar zinco antes de suplementar? ômega-3 só se não comer peixe? dose segura do magnésio?';
-  return`<div class="pad">${header2()}${seg}<div class="card"><h2>🧪 Fórmula de manipulação</h2><div class="warnbox">Sugestão para levar ao médico e ao farmacêutico de manipulação. Doses ficam com eles.</div>${SUPL.map(s=>`<div class="item"><div class="body"><div class="tt">${s[0]} <span class="tag ${s[1]}">${tags[s[1]]}</span></div><div class="mut">${s[2]}</div></div></div>`).join('')}</div>
-  <div class="card"><h2>📋 Exames de 12/12/2026</h2><table><tr><td>Vitamina D</td><td>33,0</td></tr><tr><td>Ferritina / ferro</td><td>221 / 98</td></tr><tr><td>B12 · Ác. fólico</td><td>338 · 13,8</td></tr><tr><td>Testosterona total</td><td>574</td></tr><tr><td>Cortisol</td><td>13,1</td></tr><tr><td>TSH · T4 livre</td><td>0,59 · <b>1,93 alto</b></td></tr><tr><td>Creatinina</td><td><b>1,29</b> (1,14 em abr)</td></tr><tr><td>Cálcio · Mg · Na</td><td><b>10,5</b> · 2,3 · 144</td></tr></table></div>
-  <div class="card"><h2>Resumo para levar</h2><textarea id="fx" readonly>${esc(txt)}</textarea><button class="btn full pri" data-a="copy">Copiar resumo</button></div></div>`}
+  const FU=[['t4','TSH + T4 livre (suspender biotina 2–3 dias antes)'],['crea','Creatinina, cálcio, Na e Mg (hidratado, jejum 8–10 h, sem creatina)'],['cist','Cistatina C, se a creatinina continuar alta'],['vit','Vitamina D e B12 (acompanhar)']];
+  const dt=v=>v?v.slice(8)+'/'+v.slice(5,7)+'/'+v.slice(0,4):'';
+  const HIST=[['12/12/2026',[['Creatinina','1,29 ↑ (ref até 1,3)',1],['Cálcio','10,5 ↑ (ref até 10,1)',1],['Mg · Na','2,3 · 144 (limite alto)',1],['T4 livre','1,93 ↑ (0,96–1,73)',1],['TSH','0,59'],['Testosterona total · livre','574 · 14,47'],['SHBG · cortisol','24,4 · 13,1'],['Vitamina D','33,0'],['B12 · ác. fólico','338 · 13,76'],['Ferro · ferritina · sat.','98 · 221,4 · 34%'],['Glicose · HbA1c','89 · 5,0'],['CT · LDL · HDL · TG','138 · 75,7 · 48 · 67'],['TGO · TGP · GGT','21 · 25 · 18'],['Ureia · ác. úrico · K','26 · 4,5 · 4,5'],['PCR-us · VHS · CK','0,24 · 6 · 70'],['Hemograma','normal']]],
+   ['04/2026',[['Creatinina','1,14'],['Vitamina D','34,2'],['TSH','0,41'],['Triglicerídeos','137']]],
+   ['01/2025',[['Creatinina','0,99'],['Vitamina D','26,3 (2025)']]]];
+  const txt='RESUMO PARA A CONSULTA (exames de 12/12/2026)\nT4 livre 1,93 ALTO com TSH 0,59: repetir sem biotina (suspender 2–3 dias antes).\nCreatinina 1,29 (0,99 em 01/2025; 1,14 em 04/2026) e cálcio 10,5 levemente altos: repetir hidratado, jejum 8–10 h, sem creatina; cistatina C se persistir.\nMg 2,3 e Na 144 no limite alto. Ferritina 221, vit D 33, testosterona e cortisol normais. B12 338.\nEm uso: biotina, minoxidil spray 2x/dia, Lyberdia gotas (manhã), mirtazapina 7,5 mg + magnésio (noite).\nPerguntas: dose da B12? dosar zinco antes de suplementar? dose segura do magnésio?';
+  return`<div class="pad">${seg}
+  <div class="card"><h2>📅 Exames para acompanhar</h2><div class="mut">Coloque a data quando marcar. Sem data por enquanto.</div>${FU.map(f=>{const o=S.fu[f[0]]||{};return`<div class="item ${o.done?'on':''}"><button class="chk" data-a="fudone" data-v="${f[0]}" aria-label="feito">${o.done?'✓':''}</button><div class="body"><div class="tt">${f[1]}</div><div style="display:flex;gap:8px;align-items:center;margin-top:6px"><input type="date" id="fu_${f[0]}" value="${o.d||''}" style="max-width:170px"><span class="tag ${o.done?'ok':o.d?'opt':'warn'}">${o.done?'Feito':o.d?'Agendado '+dt(o.d).slice(0,5):'Sem data'}</span></div></div></div>`}).join('')}</div>
+  <div class="card"><h2>📋 Relatórios de exames</h2>${S.exams.map((x,i)=>`<div class="item"><div class="body"><div class="tt">${dt(x.d)} · ${esc(x.t)}</div>${x.o?`<div class="mut">${esc(x.o)}</div>`:''}</div><button class="btn" style="padding:6px 12px" data-a="exdel2" data-v="${i}">✕</button></div>`).join('')}
+  ${HIST.map((h,k)=>`<details ${k===0?'open':''} style="border-top:1px solid var(--line);padding:8px 0"><summary class="tt" style="cursor:pointer">${h[0]}</summary><table>${h[1].map(r=>`<tr><td>${r[0]}</td><td style="${r[2]?'font-weight:700;color:#f5a524':''}">${r[1]}</td></tr>`).join('')}</table></details>`).join('')}</div>
+  <div class="card"><h2>➕ Novo relatório</h2><label class="f">Data do exame</label><input type="date" id="exd"><label class="f">Título</label><input id="ext" placeholder="ex.: Repetição T4 livre e creatinina"><label class="f">Resultados e observações</label><input id="exo" placeholder="ex.: T4 livre 1,40; creatinina 1,10"><div style="margin-top:10px"><button class="btn pri full" data-a="exadd2">Adicionar relatório</button></div></div>
+  <div class="card"><h2>🧪 Suplementos e os exames</h2><div class="warnbox">Sugestão para levar ao médico e ao farmacêutico. Doses ficam com eles.</div>${SUPL.map(s=>`<div class="item"><div class="body"><div class="tt">${s[0]} <span class="tag ${s[1]}">${tags[s[1]]}</span></div><div class="mut">${s[2]}</div></div></div>`).join('')}</div>
+  <div class="card"><h2>Resumo para levar ao médico</h2><textarea id="fx" readonly>${esc(txt)}</textarea><button class="btn full pri" data-a="copy">Copiar resumo</button></div></div>`}
  const done=MEDS.filter(m=>c[m.id]).length;
  return`<div class="pad">${seg}<div class="card"><h2>💊 Remédios de hoje <span class="mut">${done}/${MEDS.length}</span></h2>${MEDS.map(m=>item(m.id,m.t,m.n,m.d,m.xp,c[m.id])).join('')}</div>
  <div class="note">Biotina: suspender 2–3 dias antes de exames de tireoide e hormônios. Mirtazapina até 22:00 para proteger o horário de sono.</div>
@@ -259,15 +271,15 @@ function tabDieta(){const d=today(),o=day(d),c=o.c,w=o.water||0,m=last();
  const bmr=Math.round(10*m.w+6.25*179-5*30+5),tdee=Math.round(bmr*1.375/10)*10;
  let kc=0,pr=0;MEALS.filter(x=>c[x.id]).forEach(x=>{const v=mealVals(x,o);kc+=v.k;pr+=v.p});(o.ex||[]).forEach(e=>{kc+=e.k;pr+=e.p||0});
  const rest=Math.max(0,KC-kc),prr=Math.max(0,PROT-pr),nd=MEALS.filter(x=>c[x.id]).length;
- const optList=x=>{const row=(n,k,p,v,pl)=>`<div style="display:flex;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)"><div style="flex:1"><div>${n}</div><div class="mut">${k} kcal · ${p} g prot</div></div><button class="btn pri" style="padding:7px 12px" data-a="pick" data-v="${v}">${pl}</button></div>`;
-  return `<div style="margin-top:8px;background:var(--card2);border-radius:12px;padding:4px 10px"><div class="mut" style="padding-top:6px">Escolha o que você comeu (valores aproximados):</div>${row('Do plano: '+x.it.join(', '),x.k,x.pr,x.id+':p','Comi')}${OPT[x.id].map((q,i)=>row(q[0],q[1],q[2],x.id+':'+i,'Comi')).join('')}</div>`};
+ const optList=x=>{const row=(n,k)=>`<div style="display:flex;gap:10px;align-items:flex-start;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line)"><div style="flex:1">${n}</div><b style="white-space:nowrap">${k} kcal</b></div>`;
+  return `<div style="margin-top:8px;background:var(--card2);border-radius:12px;padding:4px 10px"><div class="mut" style="padding:6px 0">Exemplos (valores aproximados). Quando comer, marque a caixa da refeição.</div>${row('Do plano: '+x.it.join(', '),x.k)}${OPT[x.id].map(q=>row(q[0],q[1])).join('')}</div>`};
  return`<div class="pad"><div class="card"><h2>🔥 Calorias que você precisa hoje</h2>
  <div style="display:flex;align-items:baseline;gap:8px"><b style="font-size:34px;font-family:var(--fh)">${KC}</b><span class="mut">kcal por dia · proteína ~${PROT} g</span></div>
  <div class="prog" style="height:14px"><i style="width:${Math.min(100,kc/KC*100)}%"></i></div>
  <div class="grid2" style="margin-top:8px"><div class="stat"><b>${kc}</b><span>já comeu (kcal)</span></div><div class="stat"><b>${rest}</b><span>faltam (kcal)</span></div><div class="stat"><b>${pr}</b><span>proteína feita (g)</span></div><div class="stat"><b>${prr}</b><span>proteína que falta (g)</span></div></div>
  <div class="note">Dia corrido ou sem fome: tente pelo menos 2.600 kcal. Gasto estimado ~${tdee} kcal (TMB ${bmr}). Meta: 4 kg/mês (~1 kg/semana). Isso passa do ritmo de músculo puro, então parte vem de gordura e água no começo; com treino o saldo melhora. Se em 1 semana subir menos de 0,5 kg, some ~300 kcal.</div></div>
  <div class="card"><h2>Refeições <span class="mut">${nd}/5</span></h2>${MEALS.map(x=>{const v=mealVals(x,o),on=c[x.id],open=S.open===x.id;
-  return`<div class="item ${on?'on':''}"><button class="chk" data-a="chk" data-v="${x.id}" aria-label="marcar">${on?'✓':''}</button><div class="body"><div class="tt"><span class="time">${x.t}</span> · ${x.n} <span class="mut">· meta ${x.k} kcal</span></div>${v.n?`<div><b>Comi:</b> ${v.n} <span class="mut">(${v.k} kcal · ${v.p} g)</span></div>`:`<ul style="margin:4px 0 4px 16px;padding:0">${x.it.map(i=>'<li>'+i+'</li>').join('')}</ul><i class="mut">${x.tip}</i>`}<div><button class="btn" style="margin-top:8px;padding:7px 14px" data-a="opt" data-v="${x.id}">${open?'Fechar opções':'Opções'}</button></div>${open?optList(x):''}</div><div class="xpt">+10 XP</div></div>`}).join('')}</div>
+  return`<div class="item ${on?'on':''}"><button class="chk" data-a="chk" data-v="${x.id}" aria-label="marcar">${on?'✓':''}</button><div class="body"><div class="tt"><span class="time">${x.t}</span> · ${x.n}</div><div class="mut">Meta calórica: <b style="color:var(--ink)">${x.k} kcal</b> · ~${x.pr} g de proteína</div><div><button class="btn" style="margin-top:8px;padding:7px 14px" data-a="opt" data-v="${x.id}">${open?'Fechar opções':'Opções'}</button></div>${open?optList(x):''}</div><div class="xpt">+10 XP</div></div>`}).join('')}</div>
  <div class="card"><h2>➕ Comi outra coisa</h2><div class="mut">Lanche fora do plano? Some as calorias aqui.</div><label class="f">O que comeu</label><input id="exn" placeholder="ex.: bolo de ninho com paçoca"><div class="grid2"><div><label class="f">Calorias (kcal)</label><input id="exk" inputmode="numeric" placeholder="300"></div><div><label class="f">Proteína (g, opcional)</label><input id="exp" inputmode="numeric" placeholder="5"></div></div><div style="margin-top:10px"><button class="btn pri full" data-a="exadd">Adicionar</button></div>${(o.ex||[]).map((e,i)=>`<div class="item"><div class="body"><div class="tt">${esc(e.n)}</div><div class="mut">${e.k} kcal${e.p?' · '+e.p+' g prot':''}</div></div><button class="btn" style="padding:6px 12px" data-a="exdel" data-v="${i}">✕</button></div>`).join('')}</div>
  <div class="card"><h2>💧 Água <span class="mut">${w}/8 copos</span></h2><div style="font-size:26px;letter-spacing:3px">${'💧'.repeat(w)}${'▫️'.repeat(Math.max(0,8-w))}</div><div style="display:flex;gap:8px;margin-top:8px"><button class="btn pri" data-a="water">+1 copo</button><button class="btn" data-a="waterm">−1</button></div></div>
  <div class="card"><h2>Dicas baratas</h2><div class="mut">Ovos, leite integral, aveia, banana, pasta de amendoim, feijão, arroz, frango e macarrão cobrem tudo. Não pule o café: a vitamina entra mesmo sem fome. Sem creatina por ora. Os alimentos serão ajustados quando você comprar.</div></div>
@@ -283,15 +295,14 @@ function tabTreino(){const d=today(),c=day(d).c,k=wkOf(d),W=WK[k];const wk=Math.
  <div class="card"><h2>Progresso</h2><div class="grid2"><div class="stat"><b>${sessions()}</b><span>treinos completos</span></div><div class="stat"><b>${last7().filter(x=>pct(x,exIds(x))>=80&&wkOf(x)!=='W').length}/3</b><span>nesta semana</span></div></div></div></div>`}
 
 function tabSono(){const sl=sleepList().reverse(),t=S.sleep[today()]||{};const l7=sl.filter(s=>s.d>=addD(today(),-6));
- const ah=l7.length?(l7.reduce((a,s)=>a+s.h,0)/l7.length):0;
- return`<div class="pad"><div class="card"><h2>😴 Registro de hoje</h2><div class="mut">Preencha ao acordar. +30 XP, e +20 se dormir 7 h ou mais.</div>
- <label class="f">Deitei</label><input type="time" id="sb" value="${t.b||'22:00'}"><label class="f">Dormi (aprox.)</label><input type="time" id="ss" value="${t.s||''}"><label class="f">Acordei</label><input type="time" id="sw" value="${t.w||''}">
- <label class="f">Dose da noite</label><select id="dose">${['Mirtazapina 7,5 mg (½ cp)','Mirtazapina 15 mg','Não tomei'].map(o=>`<option ${t.dose===o?'selected':''}>${o}</option>`).join('')}</select>
+ const cnt=k=>l7.filter(s=>s.q===k).length;const QL={bem:'😄 Bem',medio:'😐 Médio',mal:'😞 Mal'};
+ return`<div class="pad"><div class="card"><h2>😴 Como foi a noite?</h2><div class="mut">Marque ao acordar. +30 XP, e +20 se dormiu muito bem.</div>
+ <label class="f">Qualidade do sono</label><select id="sq"><option value="bem" ${t.q==='bem'?'selected':''}>😄 Dormi muito bem</option><option value="medio" ${t.q==='medio'?'selected':''}>😐 Dormi médio</option><option value="mal" ${t.q==='mal'?'selected':''}>😞 Dormi mal</option></select>
  <label class="f">Sedação ao acordar (1 leve – 5 forte)</label><select id="sed">${[1,2,3,4,5].map(n=>`<option ${t.sed===n?'selected':''}>${n}</option>`).join('')}</select>
  <label class="f">Foco no dia anterior (1–5)</label><select id="foco">${[1,2,3,4,5].map(n=>`<option ${t.foco===n?'selected':''}>${n}</option>`).join('')}</select>
  <label class="f">Observações</label><input id="obs" value="${esc(t.obs||'')}" placeholder="apetite, sonhos, acordou à noite…"><div style="margin-top:12px"><button class="btn pri full" data-a="sleep">Salvar noite</button></div></div>
- <div class="card"><h2>Meta da semana</h2>${bar(sleepOK7()/7*100)}<div class="mut">${sleepOK7()} de 7 noites com 7 h ou mais · média ${l7.length?fmt(ah):'–'} h</div></div>
- <div class="card"><h2>Histórico</h2>${sl.length?`<table><tr><th>Dia</th><th>Horas</th><th>Sed.</th><th>Foco</th></tr>${sl.slice(0,10).map(s=>`<tr><td>${s.d.slice(8)}/${s.d.slice(5,7)}</td><td>${fmt(s.h)} h ${s.h>=7?'✅':''}</td><td>${s.sed}</td><td>${s.foco}</td></tr>`).join('')}</table>`:'<div class="mut">Ainda sem registros.</div>'}</div></div>`}
+ <div class="card"><h2>Meta da semana</h2>${bar(sleepOK7()/7*100)}<div class="mut">${sleepOK7()} de 7 noites bem dormidas · 😐 ${cnt('medio')} · 😞 ${cnt('mal')}</div></div>
+ <div class="card"><h2>Histórico</h2>${sl.length?`<table><tr><th>Dia</th><th>Sono</th><th>Sed.</th><th>Foco</th></tr>${sl.slice(0,10).map(s=>`<tr><td>${s.d.slice(8)}/${s.d.slice(5,7)}</td><td>${s.q?QL[s.q]:fmt(s.h)+' h'}</td><td>${s.sed}</td><td>${s.foco}</td></tr>${s.obs?`<tr><td></td><td colspan="3" class="mut">${esc(s.obs)}</td></tr>`:''}`).join('')}</table>`:'<div class="mut">Ainda sem registros.</div>'}</div></div>`}
 
 function spark(){const a=S.meas.map(m=>m.w);if(a.length<2)return'';const W=300,H=70,mn=Math.min(...a,58.9)-.5,mx=Math.max(...a,60)+.5;
  const pts=a.map((v,i)=>[i/(a.length-1)*W,H-(v-mn)/(mx-mn)*H]);return`<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:70px"><polyline fill="none" stroke="var(--acc2)" stroke-width="3" points="${pts.map(p=>p.join(',')).join(' ')}"/></svg>`}
